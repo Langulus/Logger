@@ -17,6 +17,11 @@
 #include <iomanip>
 #include <ctime>
 
+/// Make the rest of the code aware, that Langulus::Logger and {fmt} have     
+/// been included                                                             
+#define LANGULUS_LIBRARY_LOGGER() 1
+
+
 namespace Langulus::CT
 {
    /// Anything formattable by fmt is also loggable.                          
