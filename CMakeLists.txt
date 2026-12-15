@@ -14,24 +14,7 @@ if (PROJECT_IS_TOP_LEVEL OR NOT LANGULUS)
    fetch_langulus_module(Core GIT_TAG wip)
 endif()
 
-# Build and install Logger library                                          
-add_langulus_library(LangulusLogger
-   SOURCES  source/Logger.cpp
-            source/HTML.cpp
-            source/TXT.cpp
-)
-
-target_compile_definitions(LangulusLogger
-   PRIVATE  LANGULUS_EXPORT_ALL
-)
-
-target_include_directories(LangulusLogger
-   PUBLIC   include
-)
-
-target_link_libraries(LangulusLogger
-   PUBLIC   LangulusCore
-)
+set(BUILD_SHARED_LIBS OFF)
 
 if (LANGULUS_OPTION_UNICODE)
    # Configure and link simdutf library                                    
@@ -46,7 +29,12 @@ if (LANGULUS_OPTION_UNICODE)
       GIT_TAG        v9.2.1
       GIT_SHALLOW    TRUE
    )
-   target_link_libraries(LangulusLogger PUBLIC simdutf)
+   get_target_property(SIMDUTF_LIBRARY_TYPE simdutf TYPE)
+   if(NOT SIMDUTF_LIBRARY_TYPE STREQUAL "STATIC_LIBRARY")
+      message(FATAL_ERROR "[LANGULUS] simdutf must be static to bundle Logger")
+   endif()
+   langulus_enable_ipo(simdutf)
+   list(APPEND LOGGER_LIBRARIES simdutf)
 endif()
 
 if (LANGULUS_OPTION_LOGGING)
@@ -60,12 +48,25 @@ if (LANGULUS_OPTION_LOGGING)
 
    if (EMSCRIPTEN)
       # Ensures that {fmt} is built with /utf-8 and without FMT_OS
-      target_compile_definitions(LangulusLogger PUBLIC FMT_HEADER_ONLY)
-      target_link_libraries(LangulusLogger PUBLIC fmt-header-only)
+      list(APPEND LOGGER_DEFINITIONS FMT_HEADER_ONLY)
+      list(APPEND LOGGER_LIBRARIES fmt-header-only)
    else()
-      target_link_libraries(LangulusLogger PUBLIC fmt)
+      get_target_property(FMT_LIBRARY_TYPE fmt TYPE)
+      if(NOT FMT_LIBRARY_TYPE STREQUAL "STATIC_LIBRARY")
+         message(FATAL_ERROR "[LANGULUS] fmt must be static to bundle Logger")
+      endif()
+      langulus_enable_ipo(fmt)
+      list(APPEND LOGGER_LIBRARIES fmt)
    endif()
 endif()
+
+add_langulus_component(LangulusLogger
+   SOURCES source/Logger.cpp source/HTML.cpp source/TXT.cpp
+   INCLUDE_DIRECTORIES include
+   INTERFACES LangulusCore
+   LIBRARIES ${LOGGER_LIBRARIES}
+   DEFINITIONS ${LOGGER_DEFINITIONS}
+)
 
 if(LANGULUS_OPTION_TESTING)
    enable_testing()
